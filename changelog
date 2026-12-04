@@ -1,5 +1,9 @@
 Unreleased
 
+0.1.0-beta.1
+  - Initial beta release promoting modern async core and full feature set out of alpha.
+  - Consolidates native asyncio client, camera hardware and lens controls, robust FTP media synchronization, and CLI tools.
+
 0.1.0-alpha.4
   - Wait for new recordings to stop growing and verify FTP transfer size.
   - Validate converted video before caching it and retry legacy header-only copies.
