@@ -52,7 +52,7 @@ from .transcode import (
     is_ffmpeg_available as is_ffmpeg_available,
 )
 
-__version__ = "0.1.0-beta.2"
+__version__ = "0.1.0-beta.3"
 __all__ = [
     "FoscamAuthError",
     "FoscamCamera",

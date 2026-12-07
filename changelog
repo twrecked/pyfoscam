@@ -1,5 +1,8 @@
 Unreleased
 
+0.1.0-beta.3
+  - Automatically extract video thumbnail using ffmpeg when downloading recordings if remote snapshot is absent or bypassed.
+
 0.1.0-beta.2
   - Added alarm snapshot controls to query and toggle camera alarm snapshot linkage:
     - Added get_alarm_snapshots() and set_alarm_snapshots() to FoscamCamera for motion and human detection linkage bitmask management (bit 0x04).
