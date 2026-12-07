@@ -336,3 +336,35 @@ async def test_get_full_state():
         assert full["volume"] == 100
         assert full["white_light"] is None
         assert full["siren"] is None
+
+
+@pytest.mark.asyncio
+async def test_alarm_snapshots():
+    cam = FoscamCamera("192.168.1.50", "admin", "secret")
+
+    # 1. get_alarm_snapshots
+    with patch.object(cam, "_send_command", new_callable=AsyncMock) as mock_send:
+        # linkage=140 (128+8+4) has bit 4 set; human linkage=138 (128+8+2) does not
+        mock_send.side_effect = [
+            (0, {"isEnable": "1", "linkage": "140"}),
+            (0, {"isEnable": "1", "linkage": "138"}),
+        ]
+        status = await cam.get_alarm_snapshots()
+        assert status == {"motion": True, "human": False}
+
+    # 2. set_alarm_snapshots (disable)
+    with patch.object(cam, "_send_command", new_callable=AsyncMock) as mock_send:
+        # getMotion1 -> setMotion1 -> getHuman -> setHuman -> getMotion1 -> getHuman
+        mock_send.side_effect = [
+            (0, {"isEnable": "1", "linkage": "140"}),
+            (0, {}),
+            (0, {"isEnable": "1", "linkage": "142"}),
+            (0, {}),
+            (0, {"isEnable": "1", "linkage": "136"}),
+            (0, {"isEnable": "1", "linkage": "138"}),
+        ]
+        res = await cam.set_alarm_snapshots(False)
+        assert res == {"motion": False, "human": False}
+        # Check set calls had cleared bit 4
+        mock_send.assert_any_await("setMotionDetectConfig1", {"isEnable": "1", "linkage": "136"})
+        mock_send.assert_any_await("setHumanDetectConfig", {"isEnable": "1", "linkage": "138"})

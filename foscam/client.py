@@ -295,6 +295,74 @@ class FoscamCamera:
 
         self._check_result(code, "disable_motion_detection")
 
+    async def get_alarm_snapshots(self) -> dict[str, bool]:
+        """Check if snapshots are enabled for motion and human detection alarms.
+
+        Returns a dictionary mapping detection type ('motion', 'human') to whether
+        snapshots are enabled.
+        """
+        result: dict[str, bool] = {}
+
+        # 1. Motion detection
+        code, config = await self._send_command("getMotionDetectConfig1")
+        if code != 0 or not config:
+            code, config = await self._send_command("getMotionDetectConfig")
+
+        if code == 0 and config and "linkage" in config:
+            try:
+                linkage = int(config["linkage"])
+                result["motion"] = bool(linkage & 0x04)
+            except (ValueError, TypeError):
+                pass
+
+        # 2. Human detection
+        h_code, h_config = await self._send_command("getHumanDetectConfig")
+        if h_code == 0 and h_config and "linkage" in h_config:
+            try:
+                h_linkage = int(h_config["linkage"])
+                result["human"] = bool(h_linkage & 0x04)
+            except (ValueError, TypeError):
+                pass
+
+        return result
+
+    async def set_alarm_snapshots(self, enabled: bool) -> dict[str, bool]:
+        """Enable or disable snapshots on motion and human detection alarms.
+
+        Preserves all other linkage flags (video recording, push notifications, etc.).
+        Returns the updated status dictionary.
+        """
+        # 1. Update motion detection
+        m_code, m_config = await self._send_command("getMotionDetectConfig1")
+        cmd_set_motion = "setMotionDetectConfig1"
+        if m_code != 0 or not m_config:
+            m_code, m_config = await self._send_command("getMotionDetectConfig")
+            cmd_set_motion = "setMotionDetectConfig"
+
+        if m_code == 0 and m_config and "linkage" in m_config:
+            try:
+                linkage = int(m_config["linkage"])
+                new_linkage = (linkage | 0x04) if enabled else (linkage & ~0x04)
+                m_config["linkage"] = str(new_linkage)
+                code_set, _ = await self._send_command(cmd_set_motion, m_config)
+                self._check_result(code_set, cmd_set_motion)
+            except (ValueError, TypeError) as err:
+                LOGGER.warning("Could not parse motion detection linkage: %s", err)
+
+        # 2. Update human detection (if supported)
+        h_code, h_config = await self._send_command("getHumanDetectConfig")
+        if h_code == 0 and h_config and "linkage" in h_config:
+            try:
+                h_linkage = int(h_config["linkage"])
+                new_h_linkage = (h_linkage | 0x04) if enabled else (h_linkage & ~0x04)
+                h_config["linkage"] = str(new_h_linkage)
+                code_h_set, _ = await self._send_command("setHumanDetectConfig", h_config)
+                self._check_result(code_h_set, "setHumanDetectConfig")
+            except (ValueError, TypeError) as err:
+                LOGGER.warning("Could not parse human detection linkage: %s", err)
+
+        return await self.get_alarm_snapshots()
+
     async def ptz(self, movement: str, travel_time: float = DEFAULT_PTZ_TRAVEL_TIME) -> None:
         """Execute a pan/tilt action for travel_time seconds."""
         movement = movement.lower().strip()
@@ -579,6 +647,7 @@ class FoscamCamera:
             self.get_voice_state(),
             self.get_white_light_brightness(),
             self.get_siren_config(),
+            self.get_alarm_snapshots(),
             return_exceptions=True,
         )
 
@@ -591,6 +660,7 @@ class FoscamCamera:
         voice = results[6] if isinstance(results[6], bool) else None
         white_light = results[7] if isinstance(results[7], dict) else None
         siren = results[8] if isinstance(results[8], dict) else None
+        alarm_snaps = results[9] if isinstance(results[9], dict) else None
 
         return {
             **state,
@@ -604,4 +674,5 @@ class FoscamCamera:
             "voice_enabled": voice,
             "white_light": white_light,
             "siren": siren,
+            "alarm_snapshots": alarm_snaps,
         }

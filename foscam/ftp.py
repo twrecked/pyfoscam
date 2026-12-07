@@ -127,34 +127,45 @@ class FoscamFTPClient:
     def _discover_camera_dir_sync(self, mac: str | None = None) -> str:
         """Find the root IPCamera folder for this camera MAC (synchronous)."""
         ftp = self._connect_sync()
-        try:
-            dirs = ftp.list("/IPCamera")
-        except Exception as err:
-            raise FoscamConnectionError(f"Failed to list /IPCamera: {err}") from err
-
         clean_mac = mac.replace(":", "").replace("-", "").upper() if mac else None
 
-        for d in dirs:
-            dir_name = os.path.basename(d)
-            if clean_mac and clean_mac in dir_name.upper():
-                return f"/IPCamera/{dir_name}"
+        for attempt in range(4):
+            try:
+                dirs = ftp.list("/IPCamera")
+            except Exception as err:
+                if attempt == 3:
+                    raise FoscamConnectionError(f"Failed to list /IPCamera: {err}") from err
+                time.sleep(0.5)
+                continue
 
-        # If mac wasn't specified or didn't match directly, take the first valid folder
-        if dirs:
-            first = os.path.basename(dirs[0])
-            return f"/IPCamera/{first}"
+            for d in dirs:
+                dir_name = os.path.basename(d)
+                if clean_mac and clean_mac in dir_name.upper():
+                    return f"/IPCamera/{dir_name}"
 
-        raise FoscamConnectionError("No camera directories found under /IPCamera")
+            # If mac wasn't specified or didn't match directly, take the first valid folder
+            if dirs:
+                first = os.path.basename(dirs[0])
+                return f"/IPCamera/{first}"
+
+            if attempt < 3:
+                time.sleep(0.5)
+
+        return None
 
     def _list_media_sync(
         self,
         mac: str | None = None,
         since_date: datetime | date | None = None,
         skip_dates: set[str] | None = None,
+        include_snapshots: bool = True,
     ) -> tuple[dict[datetime, str], list[dict[str, Any]]]:
         """Scan FTP directory for snapshots and recordings (synchronous)."""
         ftp = self._connect_sync()
         cam_dir = self._discover_camera_dir_sync(mac)
+        if not cam_dir:
+            LOGGER.debug("No camera directory found under /IPCamera (storage empty or freshly formatted)")
+            return {}, []
 
         since_str: str | None = None
         if since_date:
@@ -167,34 +178,35 @@ class FoscamFTPClient:
         recordings: list[dict[str, Any]] = []
 
         # 1. Discover snapshots
-        snap_root = f"{cam_dir}/snap"
-        try:
-            for date1 in ftp.list(snap_root):
-                d1_name = os.path.basename(date1)
-                if since_str and d1_name < since_str:
-                    continue
-                if d1_name in skip_set and d1_name != today_str:
-                    LOGGER.debug("Skipping cached snap date folder: %s", d1_name)
-                    continue
-                d1_path = f"{snap_root}/{d1_name}"
-                try:
-                    for date2 in ftp.list(d1_path):
-                        d2_path = f"{d1_path}/{os.path.basename(date2)}"
-                        try:
-                            for snap in ftp.list(d2_path, extra=True):
-                                fname = snap.get("name", "")
-                                if not fname.lower().endswith((".jpg", ".jpeg")):
-                                    continue
-                                full_path = f"{d2_path}/{fname}"
-                                dt = parse_timestamp_from_filename(fname)
-                                if dt:
-                                    snapshots[dt] = full_path
-                        except (ftplib.Error, OSError) as err:
-                            LOGGER.debug("Error listing snaps in %s: %s", d2_path, err)
-                except (ftplib.Error, OSError) as err:
-                    LOGGER.debug("Error listing date2 in %s: %s", d1_path, err)
-        except (ftplib.Error, OSError) as err:
-            LOGGER.debug("Error listing %s: %s", snap_root, err)
+        if include_snapshots:
+            snap_root = f"{cam_dir}/snap"
+            try:
+                for date1 in ftp.list(snap_root):
+                    d1_name = os.path.basename(date1)
+                    if since_str and d1_name < since_str:
+                        continue
+                    if d1_name in skip_set and d1_name != today_str:
+                        LOGGER.debug("Skipping cached snap date folder: %s", d1_name)
+                        continue
+                    d1_path = f"{snap_root}/{d1_name}"
+                    try:
+                        for date2 in ftp.list(d1_path):
+                            d2_path = f"{d1_path}/{os.path.basename(date2)}"
+                            try:
+                                for snap in ftp.list(d2_path, extra=True):
+                                    fname = snap.get("name", "")
+                                    if not fname.lower().endswith((".jpg", ".jpeg")):
+                                        continue
+                                    full_path = f"{d2_path}/{fname}"
+                                    dt = parse_timestamp_from_filename(fname)
+                                    if dt:
+                                        snapshots[dt] = full_path
+                            except (ftplib.Error, OSError) as err:
+                                LOGGER.debug("Error listing snaps in %s: %s", d2_path, err)
+                    except (ftplib.Error, OSError) as err:
+                        LOGGER.debug("Error listing date2 in %s: %s", d1_path, err)
+            except (ftplib.Error, OSError) as err:
+                LOGGER.debug("Error listing %s: %s", snap_root, err)
 
         # 2. Discover recordings
         record_root = f"{cam_dir}/record"
@@ -283,10 +295,13 @@ class FoscamFTPClient:
         mac: str | None = None,
         since_date: datetime | date | None = None,
         skip_dates: set[str] | None = None,
+        include_snapshots: bool = True,
     ) -> tuple[dict[datetime, str], list[dict[str, Any]]]:
         """Scan FTP directory for snapshots and recordings asynchronously."""
         async with self._lock:
-            return await asyncio.to_thread(self._list_media_sync, mac, since_date, skip_dates)
+            return await asyncio.to_thread(
+                self._list_media_sync, mac, since_date, skip_dates, include_snapshots
+            )
 
     async def download_file(self, remote_path: str, local_path: str) -> None:
         """Download remote file via FTP asynchronously."""

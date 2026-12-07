@@ -35,9 +35,15 @@ def media_group() -> None:
 @click.option("--days", default=15, show_default=True, type=int, help="Days of history to search")
 @click.option("--limit", default=25, show_default=True, type=int, help="Maximum recordings to display")
 @click.option("--refresh", is_flag=True, help="Bypass disk cache and perform a full FTP rescan")
+@click.option("--no-snaps", is_flag=True, default=False, help="Skip scanning remote snapshot folders for faster listing")
 @click.pass_context
 def media_list(
-    ctx: click.Context, camera: str | None, days: int, limit: int, refresh: bool
+    ctx: click.Context,
+    camera: str | None,
+    days: int,
+    limit: int,
+    refresh: bool,
+    no_snaps: bool,
 ) -> None:
     """List recordings discovered on camera storage."""
 
@@ -49,7 +55,7 @@ def media_list(
                 click.echo(f"Performing full FTP rescan on '{cam_name}' (bypassing cache)...")
             else:
                 click.echo(f"Scanning media on '{cam_name}' (last {days} days)...")
-            recordings = await client.media.refresh(force=refresh)
+            recordings = await client.media.refresh(force=refresh, include_snapshots=not no_snaps)
 
             if not recordings:
                 click.echo("No recordings found.")
