@@ -17,6 +17,7 @@ from .exceptions import FoscamConnectionError, FoscamMediaError
 from .ftp import parse_timestamp_from_filename
 from .transcode import (
     convert_avi_to_mp4,
+    extract_video_thumbnail,
     get_video_duration,
     has_video_packets,
     is_ffmpeg_available,
@@ -525,5 +526,11 @@ class FoscamMediaLibrary:
                 rec._duration = await get_video_duration(result)
                 await asyncio.to_thread(result.replace, target_video)
                 rec.remote_size = expected_size
+
+                # If no thumbnail was downloaded from camera, generate one from the converted video
+                if not target_thumbnail.is_file():
+                    staging_thumb = staging / "thumb.jpg"
+                    if await extract_video_thumbnail(target_video, staging_thumb):
+                        await asyncio.to_thread(staging_thumb.replace, target_thumbnail)
 
         return target_video, (target_thumbnail if target_thumbnail.is_file() else None)
