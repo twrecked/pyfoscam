@@ -1,5 +1,16 @@
 Unreleased
 
+0.1.0-beta.2
+  - Added alarm snapshot controls to query and toggle camera alarm snapshot linkage:
+    - Added get_alarm_snapshots() and set_alarm_snapshots() to FoscamCamera for motion and human detection linkage bitmask management (bit 0x04).
+    - Added CLI command group: pyfoscam motion snapshots [status|enable|disable] and alias motion-snapshots.
+    - Added alarm snapshot status reporting to pyfoscam status and client.get_full_state().
+  - Added fast catalog scanning to bypass remote snapshot directory traversal:
+    - Added include_snapshots parameter to FoscamFTPClient.list_media() and FoscamMediaLibrary.refresh().
+    - Added --no-snaps flag to pyfoscam media list CLI command.
+  - Enhanced Home Assistant storage directory discovery in config.py to detect sibling *-media/foscam/<slug> directories.
+  - Handled empty or freshly formatted SD card storage where /IPCamera has no subdirectories yet without raising unhandled errors.
+
 0.1.0-beta.1
   - Initial beta release promoting modern async core and full feature set out of alpha.
   - Consolidates native asyncio client, camera hardware and lens controls, robust FTP media synchronization, and CLI tools.

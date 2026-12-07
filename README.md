@@ -32,6 +32,13 @@ pyfoscam focus stop living_room
 
 # List recordings
 pyfoscam media list living_room --days 7
+# Fast listing without scanning remote snapshot folders:
+pyfoscam media list living_room --days 7 --no-snaps
+
+# Motion detection and alarm snapshot linkage
+pyfoscam motion enable living_room
+pyfoscam motion snapshots status living_room
+pyfoscam motion snapshots disable living_room
 
 # Download recording
 pyfoscam media download living_room MD20210522_120400 -o clip.mp4
