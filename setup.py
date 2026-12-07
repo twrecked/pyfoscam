@@ -10,7 +10,7 @@ def readme():
 
 setup(
     name='pyfoscam',
-    version='0.1.0-beta.2',
+    version='0.1.0-beta.3',
     packages=find_packages(exclude=['tests', 'tests.*']),
     package_data={'foscam': ['py.typed']},
     python_requires='>=3.10',

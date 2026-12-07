@@ -13,6 +13,28 @@ from foscam.media import FoscamMediaLibrary, FoscamRecording, _staging_directory
 
 
 @pytest.mark.asyncio
+async def test_extract_video_thumbnail(tmp_path: Path):
+    from foscam.transcode import extract_video_thumbnail
+
+    fake_video = tmp_path / "test.mp4"
+    fake_video.write_bytes(b"dummy")
+    dest_thumb = tmp_path / "thumb.jpg"
+
+    with patch("foscam.transcode.is_ffmpeg_available", return_value=True), \
+         patch("asyncio.create_subprocess_exec") as mock_exec:
+        proc = AsyncMock()
+        proc.returncode = 0
+        proc.communicate.return_value = (b"", b"")
+        mock_exec.return_value = proc
+
+        # create the dest file to simulate successful extraction
+        dest_thumb.write_bytes(b"thumb_data")
+        success = await extract_video_thumbnail(fake_video, dest_thumb)
+        assert success is True
+        assert dest_thumb.is_file()
+
+
+@pytest.mark.asyncio
 async def test_staging_directory_cleanup_runs_off_loop_on_cancellation(tmp_path: Path):
     loop_thread = get_ident()
     ready = asyncio.Event()

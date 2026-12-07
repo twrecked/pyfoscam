@@ -165,3 +165,43 @@ async def get_video_duration(video_path: Path | str) -> int | None:
     except (TimeoutError, OSError, ValueError) as err:
         LOGGER.debug("Failed getting duration for %s: %s", video_path, err)
     return None
+
+
+async def extract_video_thumbnail(
+    source_video: Path | str,
+    dest_jpg: Path | str,
+    offset_seconds: float = 1.0,
+    timeout: int = 10,
+) -> bool:
+    """Extract a single frame from video as JPEG thumbnail asynchronously using ffmpeg."""
+    source_video = Path(source_video)
+    dest_jpg = Path(dest_jpg)
+
+    if not source_video.is_file() or not is_ffmpeg_available():
+        return False
+
+    dest_jpg.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-ss",
+        str(offset_seconds),
+        "-i",
+        str(source_video),
+        "-vframes",
+        "1",
+        "-q:v",
+        "2",
+        str(dest_jpg),
+    ]
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        await asyncio.wait_for(proc.communicate(), timeout=timeout)
+        return proc.returncode == 0 and dest_jpg.is_file() and dest_jpg.stat().st_size > 0
+    except (TimeoutError, OSError) as err:
+        LOGGER.debug("Failed extracting thumbnail from %s: %s", source_video.name, err)
+        return False

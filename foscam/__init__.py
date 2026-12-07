@@ -46,10 +46,13 @@ from .transcode import (
     convert_avi_to_mp4 as convert_avi_to_mp4,
 )
 from .transcode import (
+    extract_video_thumbnail as extract_video_thumbnail,
+)
+from .transcode import (
     is_ffmpeg_available as is_ffmpeg_available,
 )
 
-__version__ = "0.1.0-beta.2"
+__version__ = "0.1.0-beta.3"
 __all__ = [
     "FoscamAuthError",
     "FoscamCamera",
@@ -62,6 +65,7 @@ __all__ = [
     "FoscamMediaLibrary",
     "FoscamRecording",
     "convert_avi_to_mp4",
+    "extract_video_thumbnail",
     "get_camera_config",
     "is_ffmpeg_available",
     "load_config",
