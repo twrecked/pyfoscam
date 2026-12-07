@@ -12,7 +12,8 @@ from .camera_cmd import (
     ir_cmd,
     led_cmd,
     mirror_cmd,
-    motion_cmd,
+    motion_group,
+    motion_snapshots_cmd,
     mute_cmd,
     preset_cmd,
     ptz_cmd,
@@ -70,7 +71,8 @@ cli.add_command(ptz_cmd)
 cli.add_command(zoom_cmd)
 cli.add_command(focus_cmd)
 cli.add_command(preset_cmd)
-cli.add_command(motion_cmd)
+cli.add_command(motion_group)
+cli.add_command(motion_snapshots_cmd, name="motion-snapshots")
 cli.add_command(sleep_cmd)
 cli.add_command(wake_cmd)
 cli.add_command(led_cmd)

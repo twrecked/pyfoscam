@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -106,6 +107,21 @@ def read_hass_config(hass_path: Path | str | None = None) -> dict[str, Any]:
         title = entry.get("title") or entry.get("entry_id", "foscam")
         entry_data = entry.get("data", {})
 
+        slug = re.sub(r"[^\w\s-]", "", title.lower().strip())
+        slug = re.sub(r"[-\s]+", "_", slug) or "camera"
+
+        cand_dirs = [
+            base_dir.parent / f"{base_dir.name}-media" / "foscam" / slug,
+            base_dir / "media" / "foscam" / slug,
+            base_dir / "foscam" / slug,
+            base_dir / "foscam",
+        ]
+        storage_path = base_dir / "foscam"
+        for cand in cand_dirs:
+            if cand.is_dir():
+                storage_path = cand
+                break
+
         cam_info = {
             "name": title,
             "host": entry_data.get("host"),
@@ -114,7 +130,7 @@ def read_hass_config(hass_path: Path | str | None = None) -> dict[str, Any]:
             "username": entry_data.get("username", ""),
             "password": entry_data.get("password", ""),
             "stream": entry_data.get("stream", "Main"),
-            "storage_dir": str(base_dir / "foscam"),
+            "storage_dir": str(storage_path),
             "source": f"Home Assistant ({entries_file})",
         }
         cameras[title] = cam_info

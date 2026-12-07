@@ -118,6 +118,12 @@ def test_read_hass_config(tmp_path: Path):
     assert cam_cfg["host"] == "192.168.1.55"
     assert cam_cfg["username"] == "admin"
 
+    # Test sibling media directory detection
+    media_cam_dir = tmp_path.parent / f"{tmp_path.name}-media" / "foscam" / "front_yard"
+    media_cam_dir.mkdir(parents=True)
+    conf_media = read_hass_config(tmp_path)
+    assert conf_media["cameras"]["Front_Yard"]["storage_dir"] == str(media_cam_dir)
+
 
 
 def test_cli_hass_flags(tmp_path: Path):

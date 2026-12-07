@@ -64,6 +64,10 @@ def status_cmd(ctx: click.Context, camera: str | None) -> None:
             click.echo(
                 f"  IO Alarm:        {'ACTIVE' if full.get('io_detected') else 'Clear'} (Enabled: {full.get('io_enabled', False)})"
             )
+            if full.get("alarm_snapshots") is not None:
+                snaps = full["alarm_snapshots"]
+                snap_strs = [f"{k.capitalize()}: {'On' if v else 'Off'}" for k, v in snaps.items()]
+                click.echo(f"  Alarm Snapshots: {', '.join(snap_strs) if snap_strs else 'Off'}")
             click.echo(f"  Recording State: {'RECORDING' if full.get('is_recording') else 'Idle'}")
 
             if full.get("is_asleep") is not None:
@@ -256,22 +260,67 @@ def preset_cmd(ctx: click.Context, preset_name: str, camera: str | None) -> None
     run_async(_run())
 
 
-@click.command("motion")
-@click.argument("action", type=click.Choice(["enable", "disable"], case_sensitive=False))
+@click.group("motion")
+def motion_group() -> None:
+    """Manage camera motion detection and alarm snapshots."""
+
+
+@motion_group.command("enable")
 @click.argument("camera", required=False)
 @click.pass_context
-def motion_cmd(ctx: click.Context, action: str, camera: str | None) -> None:
-    """Enable or disable camera motion detection."""
+def motion_enable_cmd(ctx: click.Context, camera: str | None) -> None:
+    """Enable camera motion detection."""
 
     async def _run() -> None:
         cam_name, client = create_client_from_context(ctx, camera)
         async with client:
-            if action.lower() == "enable":
-                await client.enable_motion_detection()
-                click.echo(f"Motion detection enabled on '{cam_name}'.")
+            await client.enable_motion_detection()
+            click.echo(f"Motion detection enabled on '{cam_name}'.")
+
+    run_async(_run())
+
+
+@motion_group.command("disable")
+@click.argument("camera", required=False)
+@click.pass_context
+def motion_disable_cmd(ctx: click.Context, camera: str | None) -> None:
+    """Disable camera motion detection."""
+
+    async def _run() -> None:
+        cam_name, client = create_client_from_context(ctx, camera)
+        async with client:
+            await client.disable_motion_detection()
+            click.echo(f"Motion detection disabled on '{cam_name}'.")
+
+    run_async(_run())
+
+
+@motion_group.command("snapshots")
+@click.argument(
+    "action",
+    type=click.Choice(["status", "enable", "disable", "on", "off"], case_sensitive=False),
+    default="status",
+)
+@click.argument("camera", required=False)
+@click.pass_context
+def motion_snapshots_cmd(ctx: click.Context, action: str, camera: str | None) -> None:
+    """View or configure alarm snapshots on motion and human detection."""
+
+    async def _run() -> None:
+        cam_name, client = create_client_from_context(ctx, camera)
+        act = action.lower()
+        async with client:
+            if act in ("enable", "on"):
+                res = await client.set_alarm_snapshots(True)
+                click.echo(f"Alarm snapshots enabled on '{cam_name}'.")
+            elif act in ("disable", "off"):
+                res = await client.set_alarm_snapshots(False)
+                click.echo(f"Alarm snapshots disabled on '{cam_name}'.")
             else:
-                await client.disable_motion_detection()
-                click.echo(f"Motion detection disabled on '{cam_name}'.")
+                res = await client.get_alarm_snapshots()
+
+            parts = [f"{k.capitalize()}: {'Enabled' if v else 'Disabled'}" for k, v in res.items()]
+            click.echo(f"Alarm snapshots status for '{cam_name}': {', '.join(parts) if parts else 'Unknown'}")
 
     run_async(_run())
 

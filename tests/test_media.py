@@ -181,6 +181,12 @@ async def test_media_library_refresh_and_cache(tmp_path: Path):
         # Verify skip_dates was passed with yesterday_str
         call_args = mock_ftp.list_media.call_args[1]
         assert yesterday_str in call_args["skip_dates"]
+        assert call_args["include_snapshots"] is True
+
+        # Refresh with include_snapshots=False
+        await lib.refresh(include_snapshots=False)
+        call_args_no_snaps = mock_ftp.list_media.call_args[1]
+        assert call_args_no_snaps["include_snapshots"] is False
 
         # 3. Clear cache
         await lib.clear_cache()

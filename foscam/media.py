@@ -355,7 +355,10 @@ class FoscamMediaLibrary:
         return None
 
     async def refresh(
-        self, mac: str | None = None, force: bool = False
+        self,
+        mac: str | None = None,
+        force: bool = False,
+        include_snapshots: bool = True,
     ) -> list[FoscamRecording]:
         """Scan camera FTP for recordings with historical date caching."""
         self.storage_dir.mkdir(parents=True, exist_ok=True)
@@ -379,6 +382,7 @@ class FoscamMediaLibrary:
                 mac,
                 since_date=cutoff_date.date(),
                 skip_dates=skip_dates,
+                include_snapshots=include_snapshots,
             )
 
         # Partition freshly discovered records by day
